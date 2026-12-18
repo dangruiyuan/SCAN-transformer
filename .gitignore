@@ -1,0 +1,15 @@
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# IDE settings
+.idea/
+.vscode/
+
+# Datasets & model checkpoints
+data/
+*.pt
+*.pth
+*.ckpt
