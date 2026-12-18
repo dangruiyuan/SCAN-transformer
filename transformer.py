@@ -234,20 +234,20 @@ class Decoder(nn.Module):
         return x
 
 
-# Full Transformer
+# Full Transformer (default hyperparameters adapted for SCAN)
 class Transformer(nn.Module):
     def __init__(
         self,
-        src_vocab_size: int,
-        tgt_vocab_size: int,
-        src_pad_idx: Optional[int] = None,
-        tgt_pad_idx: Optional[int] = None,
-        d_model: int = 512,
-        num_layers: int = 6,
-        h: int = 8,
-        d_ff: int = 2048,
+        src_vocab_size: int = 17,
+        tgt_vocab_size: int = 10,
+        src_pad_idx: Optional[int] = 0,
+        tgt_pad_idx: Optional[int] = 0,
+        d_model: int = 128,
+        num_layers: int = 3,
+        h: int = 4,
+        d_ff: int = 256,
         dropout: float = 0.1,
-        max_len: int = 5000,
+        max_len: int = 128,
         tie_tgt_embeddings: bool = False,
     ):
         super().__init__()
