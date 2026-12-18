@@ -134,6 +134,107 @@ class SublayerConnection(nn.Module):
         return self.norm(x + self.dropout(sublayer(x)))
 
 
+# Encoder Layer
+class EncoderLayer(nn.Module):
+    def __init__(self, d_model: int, h: int, d_ff: int, dropout: float = 0.1):
+        super().__init__()
+        self.self_attn = MultiHeadAttention(d_model, h, dropout=dropout)
+        self.feed_forward = PositionwiseFeedForward(d_model, d_ff, dropout=dropout)
+        self.sublayers = clones(SublayerConnection(d_model, dropout=dropout), 2)
+
+    def forward(
+        self, x: torch.Tensor, src_mask: Optional[torch.Tensor] = None
+    ) -> torch.Tensor:
+        x = self.sublayers[0](x, lambda t: self.self_attn(t, t, t, mask=src_mask))
+        x = self.sublayers[1](x, self.feed_forward)
+        return x
+
+
+# Decoder Layer
+class DecoderLayer(nn.Module):
+    def __init__(self, d_model: int, h: int, d_ff: int, dropout: float = 0.1):
+        super().__init__()
+        self.self_attn = MultiHeadAttention(d_model, h, dropout=dropout)
+        self.cross_attn = MultiHeadAttention(d_model, h, dropout=dropout)
+        self.feed_forward = PositionwiseFeedForward(d_model, d_ff, dropout=dropout)
+        self.sublayers = clones(SublayerConnection(d_model, dropout=dropout), 3)
+
+    def forward(
+        self,
+        x: torch.Tensor,
+        memory: torch.Tensor,
+        src_mask: Optional[torch.Tensor] = None,
+        tgt_mask: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
+        x = self.sublayers[0](x, lambda t: self.self_attn(t, t, t, mask=tgt_mask))
+        x = self.sublayers[1](x, lambda t: self.cross_attn(t, memory, memory, mask=src_mask))
+        x = self.sublayers[2](x, self.feed_forward)
+        return x
+
+
+# Encoder Stack
+class Encoder(nn.Module):
+    def __init__(
+        self,
+        vocab_size: int,
+        d_model: int,
+        num_layers: int,
+        h: int,
+        d_ff: int,
+        dropout: float = 0.1,
+        max_len: int = 5000,
+        padding_idx: Optional[int] = None,
+    ):
+        super().__init__()
+        self.tok_emb = TokenEmbedding(vocab_size, d_model, padding_idx=padding_idx)
+        self.pos_enc = PositionEncoding(d_model, dropout=dropout, max_len=max_len)
+        self.layers = nn.ModuleList(
+            [EncoderLayer(d_model, h, d_ff, dropout=dropout) for _ in range(num_layers)]
+        )
+
+    def forward(
+        self, src: torch.Tensor, src_mask: Optional[torch.Tensor] = None
+    ) -> torch.Tensor:
+        x = self.pos_enc(self.tok_emb(src))
+        for layer in self.layers:
+            x = layer(x, src_mask)
+        return x
+
+
+# Decoder Stack
+class Decoder(nn.Module):
+    def __init__(
+        self,
+        vocab_size: int,
+        d_model: int,
+        num_layers: int,
+        h: int,
+        d_ff: int,
+        dropout: float = 0.1,
+        max_len: int = 5000,
+        padding_idx: Optional[int] = None,
+    ):
+        super().__init__()
+        self.tok_emb = TokenEmbedding(vocab_size, d_model, padding_idx=padding_idx)
+        self.pos_enc = PositionEncoding(d_model, dropout=dropout, max_len=max_len)
+        self.layers = nn.ModuleList(
+            [DecoderLayer(d_model, h, d_ff, dropout=dropout) for _ in range(num_layers)]
+        )
+
+    def forward(
+        self,
+        tgt: torch.Tensor,
+        memory: torch.Tensor,
+        src_mask: Optional[torch.Tensor] = None,
+        tgt_mask: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
+        x = self.pos_enc(self.tok_emb(tgt))
+        for layer in self.layers:
+            x = layer(x, memory, src_mask, tgt_mask)
+        return x
+
+
+
 
 
 
