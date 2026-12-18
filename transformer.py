@@ -1,3 +1,4 @@
+import copy
 import math
 from typing import Optional, Tuple
 
@@ -67,4 +68,43 @@ def attention(
         attn_weights = dropout(attn_weights)
 
     return torch.matmul(attn_weights, value), attn_weights
+
+def clones(module: nn.Module, n: int) -> nn.ModuleList:
+    """生成 n 个结构相同、参数独立的深拷贝模块列表。"""
+    return nn.ModuleList([copy.deepcopy(module) for _ in range(n)])
+
+
+# MultiHeadAttention
+class MultiHeadAttention(nn.Module):
+    def __init__(self, d_model: int, h: int, dropout: float = 0.1):
+        super().__init__()
+        assert d_model % h == 0, f"d_model ({d_model}) must be divisible by h ({h})"
+
+        self.d_k = d_model // h
+        self.h = h
+        self.linears = clones(nn.Linear(d_model, d_model), 4)
+        self.attn: Optional[torch.Tensor] = None
+        self.dropout = nn.Dropout(p=dropout)
+
+    def forward(
+        self,
+        query: torch.Tensor,
+        key: torch.Tensor,
+        value: torch.Tensor,
+        mask: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
+        if mask is not None and mask.dim() == 3:
+            mask = mask.unsqueeze(1)
+
+        nbatches = query.size(0)
+
+        query, key, value = [
+            lin(x).view(nbatches, -1, self.h, self.d_k).transpose(1, 2)
+            for lin, x in zip(self.linears[:3], (query, key, value))
+        ]
+
+        x, self.attn = attention(query, key, value, mask=mask, dropout=self.dropout)
+
+        x = x.transpose(1, 2).contiguous().view(nbatches, -1, self.h * self.d_k)
+        return self.linears[-1](x)
 
